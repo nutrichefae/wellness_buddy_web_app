@@ -9,6 +9,9 @@ export function postCover(post) {
   if (post.mediaType === "youtube") {
     return post.thumbnail || "";
   }
+  if (post.mediaType === "audio") {
+    return post.image || post.thumbnail || "";
+  }
   return post.image || post.thumbnail || "";
 }
 
