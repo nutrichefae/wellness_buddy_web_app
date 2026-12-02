@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Pencil, Trash2 } from "lucide-react";
+import { Play, Pencil, Trash2, Music } from "lucide-react";
 import {
   closestCenter,
   DndContext,
@@ -153,6 +153,7 @@ function PostCard({
 }) {
   const cover = postCover(post);
   const isYoutube = post.mediaType === "youtube";
+  const isAudio = post.mediaType === "audio";
   const showCheckbox = isSystemLeader && typeof onSelectionChange === "function";
 
   return (
@@ -198,6 +199,13 @@ function PostCard({
             <span className="absolute inset-0 flex items-center justify-center bg-black/35">
               <span className="rounded-full bg-[var(--accent-1)] p-3">
                 <Play className="text-white w-6 h-6" />
+              </span>
+            </span>
+          )}
+          {isAudio && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/35">
+              <span className="rounded-full bg-[var(--accent-1)] p-3">
+                <Music className="text-white w-6 h-6" />
               </span>
             </span>
           )}

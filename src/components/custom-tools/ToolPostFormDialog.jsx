@@ -19,10 +19,23 @@ const emptyForm = {
   description: "",
   mediaType: "image",
   image: null,
+  audio: null,
   ytLink: "",
   status: "active",
   availability: [],
 };
+
+const AUDIO_TYPES = [
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/wav",
+  "audio/wave",
+  "audio/ogg",
+];
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 
 export default function ToolPostFormDialog({
   open,
@@ -33,8 +46,10 @@ export default function ToolPostFormDialog({
 }) {
   const availabilityOptions = useAvailabilityOptions();
   const fileRef = useRef(null);
+  const audioRef = useRef(null);
   const [form, setForm] = useState(emptyForm);
   const [existingImage, setExistingImage] = useState("");
+  const [existingAudio, setExistingAudio] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -45,14 +60,17 @@ export default function ToolPostFormDialog({
         description: editing.description || "",
         mediaType: editing.mediaType || "image",
         image: null,
+        audio: null,
         ytLink: editing.ytLink || "",
         status: editing.status || "active",
         availability: checkArray(editing.availability),
       });
       setExistingImage(editing.image || "");
+      setExistingAudio(editing.audio || "");
     } else {
       setForm(emptyForm);
       setExistingImage("");
+      setExistingAudio("");
     }
   }, [open, editing]);
 
@@ -63,6 +81,12 @@ export default function ToolPostFormDialog({
       }
       if (form.mediaType === "youtube" && !form.ytLink?.trim()) {
         throw new Error("YouTube link is required");
+      }
+      if (form.mediaType === "audio" && !form.audio && !existingAudio) {
+        throw new Error("Please select an audio file");
+      }
+      if (form.audio && form.audio.size > MAX_AUDIO_BYTES) {
+        throw new Error("Audio must be 20 MB or smaller");
       }
       setSaving(true);
       const payload = {
@@ -77,6 +101,34 @@ export default function ToolPostFormDialog({
 
       if (form.mediaType === "youtube") {
         payload.ytLink = form.ytLink.trim();
+      } else if (form.mediaType === "audio") {
+        if (form.audio) {
+          const uploadToast = toast.loading("Uploading audio.");
+          const upload = await uploadImage(form.audio);
+          toast.dismiss(uploadToast);
+          if (upload instanceof Error || !upload?.img) {
+            throw new Error(upload?.message || "Audio upload failed");
+          }
+          payload.audio = upload.img;
+        } else if (existingAudio) {
+          payload.audio = existingAudio;
+        }
+        if (form.image) {
+          const uploadToast = toast.loading("Uploading cover image.");
+          const compressed = await imageCompression(form.image, {
+            maxSizeMB: 0.5,
+            maxWidthOrHeight: 1600,
+            useWebWorker: true,
+          });
+          const upload = await uploadImage(compressed);
+          toast.dismiss(uploadToast);
+          if (upload instanceof Error || !upload?.img) {
+            throw new Error(upload?.message || "Image upload failed");
+          }
+          payload.image = upload.img;
+        } else if (existingImage) {
+          payload.image = existingImage;
+        }
       } else if (form.image) {
         const uploadToast = toast.loading("Uploading image.");
         const compressed = await imageCompression(form.image, {
@@ -96,6 +148,9 @@ export default function ToolPostFormDialog({
 
       if (form.mediaType === "image" && !payload.image) {
         throw new Error("Please select an image");
+      }
+      if (form.mediaType === "audio" && !payload.audio) {
+        throw new Error("Please select an audio file");
       }
 
       const response = await sendData(
@@ -144,13 +199,13 @@ export default function ToolPostFormDialog({
           </div>
           <div className="space-y-2">
             <Label>Media</Label>
-            <div className="flex gap-2">
-              {["image", "youtube"].map((type) => (
+            <div className="flex gap-2 flex-wrap">
+              {["image", "youtube", "audio"].map((type) => (
                 <Button
                   key={type}
                   type="button"
                   variant={form.mediaType === type ? "wz" : "wz_outline"}
-                  className="cursor-pointer capitalize"
+                  className="cursor-pointer capitalize min-h-11"
                   onClick={() => setForm((f) => ({ ...f, mediaType: type }))}
                 >
                   {type}
@@ -187,6 +242,64 @@ export default function ToolPostFormDialog({
                   </span>
                 )}
               </button>
+            </div>
+          ) : form.mediaType === "audio" ? (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="post-audio">Audio (mp3, m4a, wav, ogg — max 20 MB)</Label>
+                <input
+                  ref={audioRef}
+                  id="post-audio"
+                  type="file"
+                  accept="audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,.mp3,.m4a,.aac,.wav,.ogg"
+                  className="block w-full text-sm"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (file && !AUDIO_TYPES.includes(file.type) && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(file.name)) {
+                      toast.error("Use mp3, m4a, wav or ogg");
+                      e.target.value = "";
+                      return;
+                    }
+                    setForm((f) => ({ ...f, audio: file }));
+                  }}
+                />
+                {(form.audio || existingAudio) && (
+                  <audio
+                    className="w-full"
+                    controls
+                    src={form.audio ? getObjectUrl(form.audio) : existingAudio}
+                  />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Cover image (optional)</Label>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, image: e.target.files?.[0] || null }))
+                  }
+                />
+                <button
+                  type="button"
+                  className="cursor-pointer w-full rounded-[12px] border border-[var(--comp-3)] overflow-hidden min-h-11"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {(form.image || existingImage) ? (
+                    <img
+                      src={form.image ? getObjectUrl(form.image) : existingImage}
+                      alt=""
+                      className="w-full aspect-video object-cover"
+                    />
+                  ) : (
+                    <span className="block py-6 text-sm text-[var(--dark-3)]">
+                      Optional cover
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-2">

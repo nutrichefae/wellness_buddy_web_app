@@ -202,6 +202,7 @@ export default function CoachCustomTabDetailPage() {
                     >
                       <option value="image">Image</option>
                       <option value="youtube">YouTube</option>
+                      <option value="audio">Audio</option>
                     </select>
                     {row.mediaType === "youtube" ? (
                       <Input
@@ -212,7 +213,7 @@ export default function CoachCustomTabDetailPage() {
                     ) : (
                       <Input
                         type="file"
-                        accept="image/*"
+                        accept={row.mediaType === "audio" ? "audio/*,.mp3,.m4a,.wav,.ogg" : "image/*"}
                         onChange={(e) =>
                           onChange({ image: e.target.files?.[0] || null })
                         }
@@ -243,6 +244,18 @@ export default function CoachCustomTabDetailPage() {
                           title: row.title,
                           mediaType: "youtube",
                           ytLink: row.ytLink,
+                          availability,
+                          status: "active",
+                        };
+                      }
+                      if (row.mediaType === "audio") {
+                        if (!imageUrl) {
+                          throw new Error("Audio rows need an audio file");
+                        }
+                        return {
+                          title: row.title,
+                          mediaType: "audio",
+                          audio: imageUrl,
                           availability,
                           status: "active",
                         };
@@ -352,6 +365,8 @@ export default function CoachCustomTabDetailPage() {
           <DialogTitle>{preview?.title}</DialogTitle>
           {preview?.mediaType === "youtube" && preview?.ytLink ? (
             <YouTubeEmbed link={preview.ytLink} />
+          ) : preview?.mediaType === "audio" && preview?.audio ? (
+            <audio className="w-full" controls src={preview.audio} />
           ) : preview?.image ? (
             <img
               src={preview.image}

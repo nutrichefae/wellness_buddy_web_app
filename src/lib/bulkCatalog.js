@@ -4,12 +4,17 @@ import imageCompression from "browser-image-compression";
 async function maybeUploadFile(file) {
   if (!file) return null;
   if (typeof file === "string") return file;
-  const compressed = await imageCompression(file, {
-    maxSizeMB: 0.5,
-    maxWidthOrHeight: 1600,
-    useWebWorker: true,
-  });
-  const res = await uploadImage(compressed);
+  const isAudio =
+    String(file.type || "").startsWith("audio/") ||
+    /\.(mp3|m4a|aac|wav|ogg)$/i.test(file.name || "");
+  const toUpload = isAudio
+    ? file
+    : await imageCompression(file, {
+        maxSizeMB: 0.5,
+        maxWidthOrHeight: 1600,
+        useWebWorker: true,
+      });
+  const res = await uploadImage(toUpload);
   if (res instanceof Error) throw res;
   if (!res?.img) throw new Error("Image upload returned empty URL");
   return res.img;
@@ -25,7 +30,9 @@ async function maybeUploadFile(file) {
 export async function submitBulkCreate(endpoint, rows, mapItem, extraBody = {}) {
   const items = [];
   for (const row of rows) {
-    const imageUrl = await maybeUploadFile(row.image || row.file || row.iconFile);
+    const imageUrl = await maybeUploadFile(
+      row.audio || row.image || row.file || row.iconFile
+    );
     items.push(mapItem(row, imageUrl));
   }
   const response = await sendData(endpoint, { items, ...extraBody }, "POST");
