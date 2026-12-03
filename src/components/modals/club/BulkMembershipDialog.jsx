@@ -97,10 +97,12 @@ export default function BulkMembershipDialog() {
 
       const summary = response?.data?.summary || {};
       const failed = response?.data?.failed || [];
+      const successfulRows = response?.data?.successful || [];
       setResult({
-        successful: summary.successful ?? response?.data?.successful?.length ?? 0,
+        successful: summary.successful ?? successfulRows.length ?? 0,
         failed: summary.failed ?? failed.length,
         failedRows: failed,
+        successfulRows,
         message: response.message,
       });
       setConfirming(false);
@@ -228,6 +230,15 @@ export default function BulkMembershipDialog() {
                   {result.failed} failed
                 </span>
               </p>
+              {result.successfulRows?.length > 0 && (
+                <ul className="max-h-28 overflow-y-auto text-xs text-green-800 space-y-0.5">
+                  {result.successfulRows.map((row) => (
+                    <li key={`${row.phoneNumber}-${row.coachId}`}>
+                      {row.phoneNumber}: {row.coachName}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {result.failedRows?.length > 0 && (
                 <ul className="max-h-28 overflow-y-auto text-xs text-red-800 space-y-0.5">
                   {result.failedRows.map((row) => (
